@@ -78,8 +78,13 @@ interface BodyOptions {
   readonly wire?: StageWireView
   readonly running?: boolean
   readonly hasMore?: boolean
+  readonly colorScheme?: 'light' | 'dark'
   readonly switchStage?: (stage: string) => Promise<StageSwitchOutcome>
 }
+
+type ThemeState = { active: { colorScheme: 'light' | 'dark' } }
+const useThemeOf = (colorScheme: 'light' | 'dark') =>
+  <T,>(selector: (state: ThemeState) => T): T => selector({ active: { colorScheme } })
 
 /** Render the body with mocked slot hooks. */
 function bodyOf(options: BodyOptions = {}) {
@@ -93,6 +98,7 @@ function bodyOf(options: BodyOptions = {}) {
     useStage,
     useProjection,
     useSession,
+    useTheme: useThemeOf(options.colorScheme ?? 'light'),
     switchStage: options.switchStage ?? (() => Promise.resolve({ ok: true } as StageSwitchOutcome)),
     t,
   } as never))
@@ -106,6 +112,17 @@ async function openPalette(container: HTMLElement): Promise<void> {
 }
 
 describe('StageBody', () => {
+  it('publishes the active color scheme on the root for both the populated and empty states', () => {
+    const dark = bodyOf({ wire: wireView(), colorScheme: 'dark' })
+    expect(dark.container.querySelector('[data-stage-tab]')?.getAttribute('data-stage-scheme')).toBe('dark')
+    dark.unmount()
+    const light = bodyOf({ wire: wireView(), colorScheme: 'light' })
+    expect(light.container.querySelector('[data-stage-tab]')?.getAttribute('data-stage-scheme')).toBe('light')
+    light.unmount()
+    const empty = bodyOf({ colorScheme: 'dark' })
+    expect(empty.container.querySelector('[data-stage-empty]')?.getAttribute('data-stage-scheme')).toBe('dark')
+  })
+
   it('renders the empty state and lets a typed stage name start from nothing', async () => {
     const switchStage = vi.fn(() => Promise.resolve({ ok: true } as StageSwitchOutcome))
     const { container } = bodyOf({ switchStage })
@@ -381,6 +398,7 @@ describe('StageBody', () => {
         useStage,
         useProjection,
         useSession,
+        useTheme: useThemeOf('light'),
         switchStage: () => Promise.resolve({ ok: true } as StageSwitchOutcome),
         t,
       } as never)
@@ -444,6 +462,7 @@ describe('StageBody', () => {
         useStage,
         useProjection,
         useSession,
+        useTheme: useThemeOf('light'),
         switchStage: () => Promise.resolve({ ok: true } as StageSwitchOutcome),
         t,
       } as never)

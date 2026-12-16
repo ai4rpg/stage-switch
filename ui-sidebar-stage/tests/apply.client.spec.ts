@@ -17,6 +17,7 @@ import { apply as hostApply } from '../src/index.ts'
 import { StageBody } from '../src/client/StageBody.tsx'
 import { StageTitle } from '../src/client/StageTitle.tsx'
 import { StageDock } from '../src/client/StageDock.tsx'
+import { StagePanelSection } from '../src/client/StagePanelSection.tsx'
 import { en, zh } from '../src/client/locales.ts'
 import { STAGE_NAMES } from './helpers.ts'
 
@@ -63,6 +64,9 @@ async function boot() {
   ctx.provide('slots', slots as never)
   ctx.provide('locale', locale as never)
   ctx.provide('sessions', sessions as never)
+  ctx.provide('theme', {} as never)
+  ctx.provide('uiSession', { sessionStatus: {} } as never)
+  ctx.provide('uiSession.sessionStatus', {} as never)
   const fiber = ctx.plugin({ inject: [...inject], apply })
   await fiber.await()
   return { types, registered, dictionaries, fiber, sessions, sidebarRight }
@@ -73,7 +77,7 @@ describe('ui-sidebar-stage apply', () => {
     expect(hostApply).not.toThrow()
   })
 
-  it('registers the type, its dictionaries, the body, the live title, and the composer dock', async () => {
+  it('registers the type, its dictionaries, the body, the live title, the composer dock, and the panel section', async () => {
     const { types, registered, dictionaries } = await boot()
     const definition = types[0] as Record<string, unknown>
     expect(definition.id).toBe(STAGE_ID)
@@ -87,6 +91,7 @@ describe('ui-sidebar-stage apply', () => {
     const body = registered.find(entry => entry.name === 'sidebar.right.pane.tab')
     const title = registered.find(entry => entry.name === 'sidebar.right.pane.tab.title')
     const dock = registered.find(entry => entry.name === 'conversation.input.dock')
+    const section = registered.find(entry => entry.name === 'conversation.session.panel.section')
     expect(body?.key).toBe(STAGE_ID)
     expect(body?.locale).toBe('sidebarStage')
     expect(body?.component).toBe(StageBody)
@@ -98,6 +103,17 @@ describe('ui-sidebar-stage apply', () => {
     expect(dock?.order).toBe(20)
     expect(dock?.locale).toBe('sidebarStage')
     expect(dock?.component).toBe(StageDock)
+    expect(section?.id).toBe('stage')
+    expect(section?.order).toBe(50)
+    expect(section?.locale).toBe('sidebarStage')
+    expect(section?.component).toBe(StagePanelSection)
+    expect((section as { label?: () => string } | undefined)?.label?.()).toBe('panel.title')
+  })
+
+  it('declares the theme and session-status browser services alongside the existing ones', () => {
+    expect(inject).toEqual([
+      'slots', 'locale', 'sidebarRightTabs', 'sidebarRight', 'sessions', 'theme', 'uiSession', 'uiSession.sessionStatus',
+    ])
   })
 
   it('opens the stage tab from the composer dock', async () => {

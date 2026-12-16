@@ -5,7 +5,7 @@
  * title falls back to the tab type's label, so an old composition loses the
  * live name but keeps a correctly labelled tab.
  */
-import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
+import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { useStageWire } from './wire.ts'
 import { stageAccent } from './format.ts'
 import { stageLabel } from './present.ts'

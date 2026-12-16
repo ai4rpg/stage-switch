@@ -31,11 +31,11 @@ Explore the problem space and present a plan.
 
 `goto_stage` 在每个阶段都保持注册，因此切换绝不改变请求工具目录。其执行路径要求调用 agent、一个已配置且不同于当前阶段的目标阶段，以及可用的评审 seam；任何失败都留在当前阶段。
 
-未配置 `minHandoffTokens`、或表面 token 测量值达到阈值时，切换是**完整**的：要求非空的 `handoff` markdown 文档，通过 `ctx.fs` 写入会话 cwd 下的 `<handoffDir>/<会话 id>/<stage>.md`（默认 `handoff/`，按会话分子目录）——按会话分目录让共享同一工作区的会话互不覆盖彼此的交接文档，写入携带会话级 sandbox policy（其工作区根即会话 cwd），受限后端按会话工作区栅栏、与工具层一致，绝不落到部署级进程 cwd 兜底——并以文档作为 `detail` 提交评审。只有恰好一个不带自定义文本的 `Approve` 选择才算同意；任何其他回答都是携带用户反馈的失败调用，被放弃的评审（`ASK_CANCELLED`）会告诉模型留在当前阶段等待。
+未配置 `minHandoffTokens`、或表面 token 测量值达到阈值时，切换是**完整**的：要求非空的 `handoff` markdown 文档，通过 `ctx.fs` 写入会话 cwd 下的 `<handoffDir>/<会话 id>/<stage>.md`（默认 `handoff/`，按会话分子目录）——按会话分目录让共享同一工作区的会话互不覆盖彼此的交接文档，写入携带会话级 sandbox policy（其工作区根即会话 cwd），受限后端按会话工作区栅栏、与工具层一致，绝不落到部署级进程 cwd 兜底——并以文档作为 `detail`、附带官方 `plan-review` 意图（`approve` 指向批准选项标签）提交评审：支持审批卡片的 UI 会渲染为审批卡片，其它 UI 回退到通用选项流程。只有恰好一个不带自定义文本的 `Approve` 选择才算同意；任何其他回答都是携带用户反馈的失败调用，被放弃的评审（`ASK_CANCELLED`）会告诉模型留在当前阶段等待。
 
 模型从不自行判断切换是否完整：工具 schema 只携带交接指导的索引（`handoff` 参数说明"除非工具要求否则省略"），因此小对话不花任何交接 token。插件在调用时实测——完整切换缺 `handoff` 会被拒绝，拒绝信息里给出要遵循的交接模板，模型带文档重试；轻量切换则永不索取。轻量切换上模型多写的 handoff 会被忽略、不落盘。
 
-低于阈值时切换是**轻量**的：`handoff` 可选、不写任何文件，评审是不带意图或 detail 的通用确认。无论哪种形态，批准都会记录一个静默的 pending 切换，在下一个被接受的 in-turn pre-step 应用。
+低于阈值时切换是**轻量**的：`handoff` 可选、不写任何文件，评审是不带 `plan-review` 意图或 detail 的通用确认。无论哪种形态，批准都会记录一个静默的 pending 切换，在下一个被接受的 in-turn pre-step 应用。
 
 ## `/stage` 命令
 
@@ -74,7 +74,7 @@ Explore the problem space and present a plan.
 
 配置了 `minHandoffTokens` 时，组合中需要 `@deepseek-ai/dsh-token-meter`；缺失时 `goto_stage` 调用会大声失败。服务还需要 `@deepseek-ai/dsh-session-projection` 才能向侧栏发布阶段状态——harness 的 base bundle 已挂载它，因此标准组合天然具备；缺失时激活阶段即大声失败。
 
-本包要求 Node.js `>=24.9.0`，并声明 `engines.dsh`（`>=0.2.2-rc.3 <0.3.0-0`）作为 DSH 兼容门禁。DSH 优先使用该区间而不是 `peerDependencies`；peers（`^0.2.2-rc.3`）仍保留在 manifest 中，因为 Loader 的 profile resolution 要用这些名字把宿主包 import 路由到安装副本。本版使用 rc.2+ 的投影 handle API；投影 schema 类型跨包传递，因此 Zod 精确匹配 rc.3 的 `4.6.6`。超出该 engine 区间的 dsh 安装不受支持。
+本包要求 Node.js `>=24.22.3`，并声明 `engines.dsh`（`>=0.3.0-rc.2 <0.4.0-0`）作为 DSH 兼容门禁。DSH 优先使用该区间而不是 `peerDependencies`；peers（`^0.3.0-rc.2`）仍保留在 manifest 中，因为 Loader 的 profile resolution 要用这些名字把宿主包 import 路由到安装副本。本版使用 rc.2+ 的投影 handle API；投影 schema 类型跨包传递，因此 Zod 精确匹配 0.3.0-rc.2 的 `4.6.6`。超出该 engine 区间的 dsh 安装不受支持。
 
 ## 提示词文案
 
@@ -132,5 +132,5 @@ node node_modules/@ai4rpg/dsh-stage-switch/scripts/apply-zh.mjs
 - 在下一个被接受的 in-turn pre-step 应用的已评审切换，若进程在此之前退出则会丢失；UI 需要重新应用。
 - 轻量切换（低于 `minHandoffTokens`）不会归档对话，因此之后的完整切换会替换一段更长的累积历史。
 - 被拒绝或被放弃的评审会让已写入的交接文档留在原处；它是用户可删除的可见草稿。
-- 评审在通用问题流程上呈现。DeepSeek Harness monorepo 的 `stage-review` 呈现意图尚未出现在已发布的 `dsh-user-questions` 版本中；发布后，本包的未来版本可以附加它以支持专用 UI。
+- 完整切换评审携带官方 `plan-review` 意图，支持的 UI 会为交接文档渲染审批卡片；`Request changes` 走取消路径并保持当前 stage。不支持该意图的 UI 把同一问题渲染为通用选项列表；轻量切换仍是无 intent/detail 的通用确认。
 - 阶段提示词是引导而非强制；除非部署方另行配置沙箱与审批控制，模型可能在其之外行动。

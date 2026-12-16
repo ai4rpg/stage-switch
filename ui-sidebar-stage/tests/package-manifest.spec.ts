@@ -21,17 +21,24 @@ const manifest = JSON.parse(
 ) as Manifest
 
 describe('package manifest', () => {
-  it('declares the dsh 0.2 compatibility range', () => {
-    expect(manifest.engines?.dsh).toBe('>=0.2.0-rc.2 <0.3.0-0')
+  it('declares the dsh 0.3 compatibility range', () => {
+    expect(manifest.engines?.dsh).toBe('>=0.3.0-rc.2 <0.4.0-0')
   })
 
-  it('keeps its runtime baseline and sibling contract while testing rc.3 devDependencies', () => {
-    expect(manifest.version).toBe('0.2.1')
-    expect(manifest.devDependencies?.['@ai4rpg/dsh-stage-switch']).toBe('^0.2.2')
+  it('keeps its runtime baseline and sibling contract while testing 0.3.0-rc.2 devDependencies', () => {
+    expect(manifest.version).toBe('0.3.0')
+    expect(manifest.devDependencies?.['@ai4rpg/dsh-stage-switch']).toBe('^0.3.0')
     const dshDevDependencies = Object.entries(manifest.devDependencies ?? {})
       .filter(([name]) => name.startsWith('@deepseek-ai/dsh-'))
     expect(dshDevDependencies.length).toBeGreaterThan(0)
-    for (const [name, range] of dshDevDependencies) expect(range, name).toBe('^0.2.2-rc.3')
+    for (const [name, range] of dshDevDependencies) expect(range, name).toBe('^0.3.0-rc.2')
+  })
+
+  it('targets the React 19 client runtime', () => {
+    expect(manifest.devDependencies?.react).toBe('^19.3.1')
+    expect(manifest.devDependencies?.['react-dom']).toBe('^19.3.1')
+    expect(manifest.devDependencies?.['@types/react']).toBe('~19.3.4')
+    expect(manifest.devDependencies?.['@types/react-dom']).toBe('~19.3.0')
   })
 
   it('has no peer dependencies', () => {

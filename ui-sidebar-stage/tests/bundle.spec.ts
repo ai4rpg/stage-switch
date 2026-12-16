@@ -40,7 +40,9 @@ describe.skipIf(bundle === undefined)('built client bundle', () => {
         if (spec === 'react' || spec === 'react/jsx-runtime') return react
         throw new Error(`unexpected require: ${spec}`)
       }) as { inject: string[], apply: (ctx: Context) => void }
-      expect(exports.inject).toEqual(['slots', 'locale', 'sidebarRightTabs', 'sidebarRight', 'sessions'])
+      expect(exports.inject).toEqual([
+        'slots', 'locale', 'sidebarRightTabs', 'sidebarRight', 'sessions', 'theme', 'uiSession', 'uiSession.sessionStatus',
+      ])
       expect(typeof exports.apply).toBe('function')
       const ctx = new Context()
       const seats: Array<[Record<string, unknown>, unknown]> = []
@@ -55,6 +57,9 @@ describe.skipIf(bundle === undefined)('built client bundle', () => {
       })
       ctx.provide('locale', { bind: () => (key: string) => key, register: () => () => {} })
       ctx.provide('sessions', { binding: () => undefined })
+      ctx.provide('theme', {})
+      ctx.provide('uiSession', { sessionStatus: {} })
+      ctx.provide('uiSession.sessionStatus', {})
       const fiber = ctx.plugin({ inject: [...exports.inject], apply: exports.apply })
       await fiber.await()
       expect(seats[0]?.[0].name).toBe('sidebar.right.pane.tab')
@@ -63,6 +68,11 @@ describe.skipIf(bundle === undefined)('built client bundle', () => {
       expect(seats[1]?.[0].key).toBe('@ai4rpg/dsh-ui-sidebar-stage')
       expect(seats[2]?.[0].name).toBe('conversation.input.dock')
       expect(seats[2]?.[0].id).toBe('stage')
+      expect(seats[3]?.[0].name).toBe('conversation.session.panel.section')
+      expect(seats[3]?.[0].id).toBe('stage')
+      expect(seats[3]?.[0].order).toBe(50)
+      expect(seats[3]?.[0].locale).toBe('sidebarStage')
+      expect((seats[3]?.[0].label as () => string)()).toBe('panel.title')
       await fiber.dispose()
     } finally {
       delete g.__ModuleLoader__

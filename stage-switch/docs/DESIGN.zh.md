@@ -34,7 +34,7 @@ Status: implemented
 
 ### `goto_stage` 工具与经评审的切换
 
-`goto_stage` 在每个阶段都保持注册，保证跨切换的请求工具目录稳定。其执行路径校验调用 agent、已配置的目标阶段与交接内容（需要时），在评审前通过 `ctx.fs` 写入交接文档，并通过 user-questions seam 以通用问题提交切换——问题携带 `stage-review` 问题 id、不带呈现意图：harness 的 `stage-review` 意图尚未进入已发布的 `dsh-user-questions` 版本，评审按通用流程渲染；待其发布后再为专用 UI 附加该意图。只有恰好一个不带自定义文本的 `Approve` 选择才算同意；任何其他回答都是携带反馈的失败调用，被放弃的评审点名用户接手。批准记录一个静默的 pending 切换，在下一个被接受的 in-turn pre-step 应用，因此当前工具批次保持其阶段上下文，切换由工具结果叙述。
+`goto_stage` 在每个阶段都保持注册，保证跨切换的请求工具目录稳定。其执行路径校验调用 agent、已配置的目标阶段与交接内容（需要时），在评审前通过 `ctx.fs` 写入交接文档，并通过 user-questions seam 提交评审——问题携带 `stage-review` 问题 id；完整切换还携带 `detail`（交接文档）与官方 `plan-review` 意图（`approve` 指向批准选项标签），支持审批卡片的 UI 会渲染审批卡片，其它 UI 回退到通用选项流程。轻量切换保持不带 intent/detail 的通用问题。只有恰好一个不带自定义文本的 `Approve` 选择才算同意；任何其他回答都是携带反馈的失败调用，被放弃的评审点名用户接手。批准记录一个静默的 pending 切换，在下一个被接受的 in-turn pre-step 应用，因此当前工具批次保持其阶段上下文，切换由工具结果叙述。
 
 ### 按 token 阈值区分完整与轻量切换
 
@@ -80,7 +80,7 @@ Status: implemented
 
 - 单元测试（手搭的 `ctx.plugin(...)` 套件）覆盖配置校验、阶段折叠（notice summary 及其优先级）——如今所有服务行为都经由注册的投影单元——提示词文案单一事实源钉住、策略上下文渲染与变量、判定器注册与移除、`goto_stage` schema 与校验链、持久化 full-transition 标记、瞬态访问的 surface 遮蔽、评审回答规则与失败模式、呈现、token 阈值决策、交接路径按会话隔离与 sandbox policy 戳记、归档形态，以及 fiber 移除时 `stage:policy` 的清理。
 - 真实 Loader 组合套件通过 `@deepseek-ai/cordis-plugin-loader` 启动测试专用的 `cordis.yml`——只 mock 文件系统后端与评审回答——钉住产品可见接线：三注册表贡献（service、tool、command）、仅一次的初始阶段提示注入、存活的 `stage` 投影状态及其在卸载时的移除、从交接写入经评审与边界冲刷到持久化 `Stage switched to <stage>` notice 的完整 `goto_stage` 切换、`/stage` 空闲提交、瞬态空闲切换在保留日志记录的同时遮蔽模型表面、侧栏计时读取的每段访问活跃时长与未闭合回合窗口，以及干净卸载。
-- 评审弧与 surface 替换用真实 `Session` 与内存文件系统后端做包级测试；组装应用转录与专用 `stage-review` Web 渲染器属于延后工作。
+- 评审弧与 surface 替换用真实 `Session` 与内存文件系统后端做包级测试；组装应用转录属于延后工作。完整评审携带官方 `plan-review` 意图，支持的 UI 会渲染审批卡片；轻量评审保持通用确认。
 
 ## 后果
 

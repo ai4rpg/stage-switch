@@ -3,7 +3,7 @@
  * the guide, in the extension band (a type from outside the product).
  */
 import type { SidebarRightTabDefinition } from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
-import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
+import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type {} from './locales.ts'
 
 /** The tab kind this package owns. */

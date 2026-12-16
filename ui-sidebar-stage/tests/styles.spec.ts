@@ -28,6 +28,13 @@ describe('stage tab layout', () => {
     expect(root).not.toContain('overflow: hidden')
   })
 
+  it('keys dark adjustments on the theme-driven scheme attribute, not the document body', () => {
+    expect(STAGE_CSS).not.toContain('data-ds-dark-theme')
+    expect(STAGE_CSS).toMatch(/\.ui-stage-root\[data-stage-scheme='dark'\]\s*\{[^}]*--ui-stage-accent-ink/)
+    expect(STAGE_CSS).toContain('.ui-stage-panel-dot')
+    expect(STAGE_CSS).toContain('.ui-stage-dock-dot--attention')
+  })
+
   it('scrolls the journey first, with a floor before the root scrolls', () => {
     const journey = rule('.ui-stage-journey-scroll')
     expect(journey).toContain('flex: 1 1 auto')

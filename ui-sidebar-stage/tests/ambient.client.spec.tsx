@@ -42,6 +42,10 @@ function projectionOf(value: StageWireView | undefined) {
   return (key: string): unknown => key === 'stage' ? value : undefined
 }
 
+const useSessionStatusOf = (pending = false) =>
+  <T,>(selector: (snapshot: Map<string, { pendingInteraction?: { kind: string } }>) => T): T =>
+    selector(new Map(pending ? [['s-1', { pendingInteraction: { kind: 'question' } }]] : []))
+
 describe('StageTitle', () => {
   it('shows the current stage label and its identity dot from the wire view', () => {
     const { container } = render(createElement(StageTitle, {
@@ -78,6 +82,8 @@ describe('StageDock', () => {
     const { container } = render(createElement(StageDock, {
       useProjection: projectionOf(wire),
       useSession,
+      sessionId: 's-1',
+      useSessionStatus: useSessionStatusOf(),
       openStage,
       t,
     } as never))
@@ -96,6 +102,8 @@ describe('StageDock', () => {
     const { container } = render(createElement(StageDock, {
       useProjection: projectionOf(undefined),
       useSession,
+      sessionId: 's-1',
+      useSessionStatus: useSessionStatusOf(),
       openStage: vi.fn(),
       t,
     } as never))
@@ -107,6 +115,8 @@ describe('StageDock', () => {
     const { container } = render(createElement(StageDock, {
       useProjection: projectionOf(freshWire),
       useSession,
+      sessionId: 's-1',
+      useSessionStatus: useSessionStatusOf(),
       openStage: vi.fn(),
       t,
     } as never))
@@ -144,6 +154,8 @@ describe('StageDock', () => {
       const element = () => createElement(StageDock, {
         useProjection,
         useSession,
+        sessionId: 's-1',
+        useSessionStatus: useSessionStatusOf(),
         openStage: vi.fn(),
         t,
       } as never)
@@ -167,5 +179,29 @@ describe('StageDock', () => {
       cleanup()
       vi.useRealTimers()
     }
+  })
+
+  it('adds attention semantics while a pending interaction waits and returns to normal after it settles', () => {
+    const useSession = <T,>(selector: (state: { running: boolean }) => T): T => selector({ running: true })
+    const renderDock = (pending: boolean) => render(createElement(StageDock, {
+      useProjection: projectionOf(wire),
+      useSession,
+      sessionId: 's-1',
+      useSessionStatus: useSessionStatusOf(pending),
+      openStage: vi.fn(),
+      t,
+    } as never))
+    const waiting = renderDock(true)
+    const pill = waiting.container.querySelector<HTMLButtonElement>('[data-stage-dock]')
+    expect(pill?.getAttribute('data-stage-attention')).toBe('')
+    expect(pill?.getAttribute('aria-label')).toBe(`${zh.openStage}: ${STAGE_ALIASES.second} (${zh.attention})`)
+    expect(waiting.container.querySelector('.ui-stage-dock-dot--attention')).not.toBeNull()
+    expect(waiting.container.querySelector('.ui-stage-dock-attention')?.textContent).toBe(zh.attention)
+    waiting.unmount()
+    const normal = renderDock(false)
+    const settled = normal.container.querySelector<HTMLButtonElement>('[data-stage-dock]')
+    expect(settled?.getAttribute('data-stage-attention')).toBeNull()
+    expect(settled?.getAttribute('aria-label')).toBe(`${zh.openStage}: ${STAGE_ALIASES.second}`)
+    expect(normal.container.querySelector('.ui-stage-dock-attention')).toBeNull()
   })
 })

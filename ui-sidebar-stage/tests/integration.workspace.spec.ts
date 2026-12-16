@@ -68,6 +68,7 @@ describe.skipIf(!active)('workspace integration over the dsh source checkout', (
       // renderer synthesizes the real `t` seat from this package's dictionary.
       runtime.ctx.provide('sidebarRightTabs', { register: () => () => {} })
       runtime.ctx.provide('sidebarRight', { openTabIn: () => {} })
+      runtime.ctx.provide('theme', {})
       const locale = new LocaleRuntime(runtime.ctx)
       runtime.ctx.provide('locale', locale)
       runtime.slots.installLocale(locale)
@@ -80,6 +81,7 @@ describe.skipIf(!active)('workspace integration over the dsh source checkout', (
         'sidebar.right.pane.tab': { kind: 'keyed', scope: 'session' },
         'sidebar.right.pane.tab.title': { kind: 'keyed', scope: 'session' },
         'conversation.input.dock': { kind: 'list', scope: 'session' },
+        'conversation.session.panel.section': { kind: 'list', scope: 'session' },
       } as never)
       const sessionId = await runtime.sessions.add({ id: 's-stage' })
       const reference = runtime.sessions.retain(sessionId)
@@ -98,12 +100,20 @@ describe.skipIf(!active)('workspace integration over the dsh source checkout', (
       const rowNames = (): (string | null | undefined)[] => [...view.container.querySelectorAll('[data-stage-history] li .ui-stage-row-name')]
         .map(item => item.textContent)
       expect(rowNames()).toEqual([STAGE_NAMES.first, STAGE_NAMES.second])
+      // The Session panel section renders the current stage row through the
+      // production slot system and follows the same live session updates.
+      const panelSection = runtime.renderSlot('conversation.session.panel.section', {
+        presentation: 'docked', dismissOverlay: () => {},
+      }, { session: reference, only: 'stage' })
+      expect(panelSection.container.querySelector('[data-stage-panel]')?.getAttribute('data-session-panel-row')).toBe('')
+      expect(panelSection.container.querySelector('[data-row-part="content"]')?.textContent).toBe(STAGE_NAMES.second)
 
       // Live update: a new stage record re-renders the body (the fold
       // fallback, since the test runtime composes no stage projection).
       await runtime.sessions.appendEvent(sessionId, stageEntry(3, `Stage switched to ${STAGE_NAMES.third}`))
       expect(view.container.querySelector('[data-stage-current]')?.textContent).toBe(STAGE_NAMES.third)
       expect(rowNames()).toEqual([STAGE_NAMES.first, STAGE_NAMES.second, STAGE_NAMES.third])
+      expect(panelSection.container.querySelector('[data-row-part="content"]')?.textContent).toBe(STAGE_NAMES.third)
 
       await handle.dispose()
     } finally {

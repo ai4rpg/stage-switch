@@ -5,9 +5,9 @@
  * `TranslateNS<'sidebarStage'>` or `PropsLocale<'sidebarStage'>` needs only
  * this file, whichever entry a program loads first.
  */
-import type {} from '@deepseek-ai/dsh-client-ui-slots'
+import type {} from '@deepseek-ai/dsh-client-ui-slots/client'
 
-declare module '@deepseek-ai/dsh-client-ui-slots' {
+declare module '@deepseek-ai/dsh-client-ui-slots/client' {
   interface LocaleNamespaceMap {
     /** Stage tab type name, guide entry, and body states. */
     sidebarStage: SidebarStageKey
@@ -59,6 +59,8 @@ export const zh = {
   typeAny: '或直接输入阶段名',
   switchRow: '切换',
   openStage: '打开阶段视图',
+  'panel.title': '阶段',
+  attention: '等待确认',
 } satisfies Record<string, string>
 
 /** English dictionary. */
@@ -106,6 +108,8 @@ export const en: Record<SidebarStageKey, string> = {
   typeAny: 'or type any stage name',
   switchRow: 'Switch',
   openStage: 'Open stage view',
+  'panel.title': 'Stage',
+  attention: 'Needs attention',
 }
 
 /** Every key the namespace defines. */

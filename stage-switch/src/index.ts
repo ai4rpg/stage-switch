@@ -998,10 +998,11 @@ export class StageController extends Service {
               { label: this.prompts.review.approveLabel, description: this.prompts.review.fullApproveDescription },
               { label: this.prompts.review.keepStageLabel, description: this.prompts.review.keepStageDescription },
             ],
-            // The `stage-review` presentation intent from the DeepSeek Harness
-            // monorepo is not yet in a published dsh-user-questions release;
-            // every current UI renders the generic flow for it anyway, so the
-            // review is presented without an intent and behaves identically.
+            // A full review carries the official `plan-review` intent so UIs
+            // that recognise it render an approval card for the handoff; other
+            // UIs fall back to the generic option flow. The answer encoding and
+            // the keep-stage/dismissed handling below stay unchanged.
+            intent: { kind: 'plan-review' as const, approve: this.prompts.review.approveLabel },
           }]
           : [{
             id: REVIEW_ID,

@@ -2,13 +2,17 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import { z } from 'zod'
 import AgentRegistry from '@deepseek-ai/dsh-agent'
+import {
+  MemorySessionDataService, checkpointRowsOf, createUnpublishedSession, restoreCheckpoint,
+} from '@deepseek-ai/dsh-agent-loop-testkit'
 import { createScope } from '@deepseek-ai/dsh-scope'
 import { createUserMessage } from '@deepseek-ai/dsh-llm'
-import SessionStore, { Session, SessionId, SessionLogOffset } from '@deepseek-ai/dsh-session'
+import { SessionId } from '@deepseek-ai/dsh-session'
+import SessionStore, { Session } from '@deepseek-ai/dsh-session-store'
 import SessionProjection, { type ProjectionHandle } from '@deepseek-ai/dsh-session-projection'
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
 import ToolRuntime from '@deepseek-ai/dsh-tools'
-import * as NativeExecutor from '@deepseek-ai/dsh-tool-executor-native'
+import * as NativeRegistry from '@deepseek-ai/dsh-tool-registry-native'
 import CommandRuntime from '@deepseek-ai/dsh-commands'
 import StageController, { GOTO_STAGE, type StageConfig } from '../src/index.ts'
 import { makeAgent } from './helpers/loader-composition.ts'
@@ -23,11 +27,12 @@ afterEach(async () => {
 async function host(): Promise<Context> {
   const ctx = new Context()
   contexts.push(ctx)
+  await ctx.plugin(MemorySessionDataService)
   await ctx.plugin(SessionStore)
   await ctx.plugin(SessionProjection)
   await ctx.plugin(SystemPrompt)
   await ctx.plugin(ToolRuntime)
-  await ctx.plugin(NativeExecutor)
+  await ctx.plugin(NativeRegistry)
   await ctx.plugin(CommandRuntime)
   await ctx.plugin(AgentRegistry)
   return ctx
@@ -53,7 +58,7 @@ function observeStage() {
 describe('stage projection ready lifetime', () => {
   it('withholds every dependent callback and consumer until registration resolves', async () => {
     const ctx = await host()
-    const agent = makeAgent(ctx, 'stage-ready', '/workspace')
+    const agent = await makeAgent(ctx, 'stage-ready', '/workspace')
     const entered = deferred()
     const release = deferred()
     const register = SessionProjection.prototype.register
@@ -97,7 +102,7 @@ describe('stage projection ready lifetime', () => {
 
   it('rejects activation without publishing consumers when registration fails', async () => {
     const ctx = await host()
-    const agent = makeAgent(ctx, 'stage-rejected', '/workspace')
+    const agent = await makeAgent(ctx, 'stage-rejected', '/workspace')
     const observed = observeStage()
     const failure = new Error('projection registration refused')
     vi.spyOn(SessionProjection.prototype, 'register').mockRejectedValueOnce(failure)
@@ -122,7 +127,7 @@ describe('stage projection ready lifetime', () => {
     const secondFiber = await secondOwner.ctx.isolate('stage').plugin(StageController, STAGE_CONFIG)
     const first = firstFiber.ctx.stage
     const second = secondFiber.ctx.stage
-    const agent = makeAgent(ctx, 'stage-owners', '/workspace')
+    const agent = await makeAgent(ctx, 'stage-owners', '/workspace')
     first.set(agent, STAGE_SECOND)
     expect(second.current(agent.session)).toBe(STAGE_SECOND)
     await firstOwner.dispose()
@@ -131,41 +136,43 @@ describe('stage projection ready lifetime', () => {
     expect(() => first.registerEligibility(() => true)).toThrow('disposed')
     second.set(agent, STAGE_THIRD)
     expect(second.current(agent.session)).toBe(STAGE_THIRD)
-    expect(ctx.sessionProjections.snapshot(agent.session).values.stage?.stage).toBe(STAGE_THIRD)
+    expect(ctx.sessionProjections.getProjections(agent.session).values.stage?.stage).toBe(STAGE_THIRD)
     await secondOwner.dispose()
     expect(() => second.current(agent.session)).toThrow('disposed')
-    expect(ctx.sessionProjections.snapshot(agent.session).values.stage).toBeUndefined()
+    expect(ctx.sessionProjections.getProjections(agent.session).values.stage).toBeUndefined()
   })
 
   it('restores the same checkpoint and tail through a newly activated service', async () => {
     const ctx = await host()
     const fiber = await ctx.plugin(StageController, STAGE_CONFIG)
-    const agent = makeAgent(ctx, 'stage-cold', '/workspace')
+    const agent = await makeAgent(ctx, 'stage-cold', '/workspace')
     ctx.stage.set(agent, STAGE_SECOND)
-    const checkpoint = ctx.sessionProjections.checkpoint(agent.session)
+    const checkpoint = checkpointRowsOf(ctx, agent.session)
     expect(checkpoint.stage?.ver).toBe(3)
     agent.session.append('user/message', createUserMessage({
       content: [{ type: 'text', text: 'work after checkpoint' }], source: { kind: 'user' },
     }), { surfaceOp: 'append' })
     ctx.stage.set(agent, STAGE_THIRD)
-    const expected = ctx.sessionProjections.snapshot(agent.session).values.stage
+    const expected = ctx.sessionProjections.getProjections(agent.session).values.stage
     const events = agent.session.snapshotEvents()
     await fiber.dispose()
     await ctx.plugin(StageController, STAGE_CONFIG)
-    const floor = ctx.sessionProjections.restoreFloor(checkpoint)
-    expect(floor).toBeDefined()
-    if (floor === undefined) throw new Error('expected a restore floor')
-    const restored = ctx.sessionProjections.restore(checkpoint, events.filter(event => event.seq >= floor), floor,
-      agent.session.header, agent.session.inheritedEventCount)
+    const log = {
+      header: agent.session.header,
+      events,
+      inheritedEventCount: agent.session.inheritedEventCount,
+      eventState: 'detached' as const,
+    }
+    const restored = restoreCheckpoint(ctx, checkpoint, log)
     expect(restored.snapshot.values.stage).toEqual(expected)
-    const cold = Session.create(agent.session.id, events, agent.session.header)
-    ctx.sessionProjections.hydrate(cold, checkpoint, events.filter(event => event.seq >= floor), floor)
+    const provider = ctx.get('sessionData') as MemorySessionDataService
+    const data = provider.replayDecodedLog(log, { checkpoint })
+    const cold = Session.fromData(data, { mode: 'restore' })
     expect(ctx.stage.current(cold)).toBe(STAGE_THIRD)
-    expect(ctx.sessionProjections.snapshot(cold).values.stage).toEqual(expected)
+    expect(ctx.sessionProjections.getProjections(cold).values.stage).toEqual(expected)
     // A stale version refolds from the complete durable log, not a guessed default.
     const stale = { stage: { ...checkpoint.stage!, ver: 0 } }
-    expect(ctx.sessionProjections.restore(stale, events, SessionLogOffset(0), cold.header, cold.inheritedEventCount)
-      .snapshot.values.stage).toEqual(expected)
+    expect(restoreCheckpoint(ctx, stale, log).snapshot.values.stage).toEqual(expected)
   })
 })
 
@@ -197,17 +204,19 @@ describe('independently registered retained handles', () => {
       inject: ['sessionProjections'],
       async apply(inner: Context) { secondHandle = await inner.sessionProjections.register(definition) },
     })
-    const session = Session.create(SessionId('retained-handle'))
+    const session = await createUnpublishedSession(ctx, { id: SessionId('retained-handle') })
     expect(firstHandle.stateOf(session)).toBe(0)
     await first.dispose()
-    expect(ctx.sessionProjections.checkpoint(session)[definition.key]?.val).toBe(0)
+    expect(checkpointRowsOf(ctx, session)[definition.key]?.val).toBe(0)
     await secondHandle.dispose()
-    expect(ctx.sessionProjections.restore({}, [], SessionLogOffset(0), session.header, session.inheritedEventCount)
-      .checkpoint).not.toHaveProperty(definition.key)
+    const empty = restoreCheckpoint(ctx, {}, {
+      header: session.header, events: [], inheritedEventCount: session.inheritedEventCount, eventState: 'detached',
+    })
+    expect(empty.checkpoint).not.toHaveProperty(definition.key)
     session.append('turn/start', { turn: 1 })
     expect(firstHandle.stateOf(session)).toBe(1)
     expect(secondHandle.readerFor(session)()).toBe(1)
-    expect(ctx.sessionProjections.checkpoint(session)[definition.key]?.val).toBe(1)
+    expect(checkpointRowsOf(ctx, session)[definition.key]?.val).toBe(1)
     await second.dispose()
   })
 })

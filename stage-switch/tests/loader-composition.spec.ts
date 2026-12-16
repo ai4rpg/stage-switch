@@ -33,14 +33,16 @@ import { Include } from '@deepseek-ai/cordis-plugin-include'
 import '@deepseek-ai/cordis-plugin-loader'
 import '@deepseek-ai/cordis-plugin-include'
 import AgentRegistry, { type Agent } from '@deepseek-ai/dsh-agent'
+import { MemorySessionDataService } from '@deepseek-ai/dsh-agent-loop-testkit'
 import CommandRuntime from '@deepseek-ai/dsh-commands'
 import { createUserMessage, ToolCallId } from '@deepseek-ai/dsh-llm'
-import SessionStore, { Session } from '@deepseek-ai/dsh-session'
+import { type Session } from '@deepseek-ai/dsh-session'
+import SessionStore from '@deepseek-ai/dsh-session-store'
 import SessionProjection from '@deepseek-ai/dsh-session-projection'
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
 import TokenMeter from '@deepseek-ai/dsh-token-meter'
 import ToolRuntime from '@deepseek-ai/dsh-tools'
-import * as NativeExecutor from '@deepseek-ai/dsh-tool-executor-native'
+import * as NativeRegistry from '@deepseek-ai/dsh-tool-registry-native'
 import UserQuestionService, { type AskUserQuestionRequest } from '@deepseek-ai/dsh-user-questions'
 import { assertV4RowAdmission } from '@deepseek-ai/dsh-session-format-v3-to-v4'
 import StageController, { GOTO_STAGE, foldStage } from '../src/index.ts'
@@ -82,12 +84,13 @@ async function loadComposition(
   const configPath = join(root, 'cordis.yml')
   await writeFile(configPath, [
     "- name: 'test:memory-fs'",
-    "- name: '@deepseek-ai/dsh-session'",
+    "- name: 'test:memory-session-data'",
+    "- name: '@deepseek-ai/dsh-session-store'",
     "- name: '@deepseek-ai/dsh-session-projection'",
     "- name: '@deepseek-ai/dsh-system-prompt'",
     "- name: '@deepseek-ai/dsh-token-meter'",
     "- name: '@deepseek-ai/dsh-tools'",
-    "- name: '@deepseek-ai/dsh-tool-executor-native'",
+    "- name: '@deepseek-ai/dsh-tool-registry-native'",
     "- name: '@deepseek-ai/dsh-agent'",
     "- name: '@deepseek-ai/dsh-user-questions'",
     "- name: '@deepseek-ai/dsh-commands'",
@@ -107,12 +110,13 @@ async function loadComposition(
   context.loader.builtins.include = Include
   const modules = new Map<string, unknown>([
     ['test:memory-fs', MemoryFs],
-    ['@deepseek-ai/dsh-session', SessionStore],
+    ['test:memory-session-data', MemorySessionDataService],
+    ['@deepseek-ai/dsh-session-store', SessionStore],
     ['@deepseek-ai/dsh-session-projection', SessionProjection],
     ['@deepseek-ai/dsh-system-prompt', SystemPrompt],
     ['@deepseek-ai/dsh-token-meter', TokenMeter],
     ['@deepseek-ai/dsh-tools', ToolRuntime],
-    ['@deepseek-ai/dsh-tool-executor-native', NativeExecutor],
+    ['@deepseek-ai/dsh-tool-registry-native', NativeRegistry],
     ['@deepseek-ai/dsh-agent', AgentRegistry],
     ['@deepseek-ai/dsh-user-questions', UserQuestionService],
     ['@deepseek-ai/dsh-commands', CommandRuntime],
@@ -137,7 +141,7 @@ async function loadComposition(
     expect(entry.fiber.committed, `ready Loader row ${entry.options.name}`).toBeDefined()
   }
 
-  const agent = makeAgent(context, 'agent-1', '/workspace')
+  const agent = await makeAgent(context, 'agent-1', '/workspace')
   // The command child (`ctx.inject(['commands'])`) settles during boot; poll
   // briefly instead of guessing a tick count.
   for (let attempt = 0; attempt < 100; attempt += 1) {
@@ -195,7 +199,7 @@ describe('real Loader composition through cordis.yml', () => {
     // The wire view is the client-visible read model: the configured catalog
     // (with instructions) and the recorded journey, even before the browser
     // has folded any event window.
-    const wireView = ctx.sessionProjections.snapshot(agent.session).values.stage as StageWireView
+    const wireView = ctx.sessionProjections.getProjections(agent.session).values.stage as StageWireView
     expect(wireView.stage).toBe(STAGE_FIRST)
     expect(wireView.stages).toEqual(TEST_STAGES)
     expect(wireView.stages[0]?.alias).toBe(STAGE_ALIAS)
@@ -250,6 +254,7 @@ describe('real Loader composition through cordis.yml', () => {
     expect(asked[0]?.questions[0]).toMatchObject({
       header: stageSwitchPrompts.review.header,
       detail: handoff,
+      intent: { kind: 'plan-review', approve: stageSwitchPrompts.review.approveLabel },
     })
     expect(asked[0]?.questions[0]?.options?.map(option => option.label)).toEqual([
       stageSwitchPrompts.review.approveLabel,
@@ -372,7 +377,7 @@ describe('real Loader composition through cordis.yml', () => {
       `Current stage: ${STAGE_FIRST}`,
     ])
     expect(foldStage(agent.session.snapshotEvents())).toBe(STAGE_FIRST)
-    const wire = ctx.sessionProjections.snapshot(agent.session).values.stage as StageWireView
+    const wire = ctx.sessionProjections.getProjections(agent.session).values.stage as StageWireView
     expect(wire.history.map(entry => entry.stage)).toEqual([STAGE_SECOND, STAGE_FIRST])
     expect(wire.history[0]).toMatchObject({
       switched: false, messages: 0, tools: 0, tokens: 0, errors: 0, activeMs: 0,
@@ -388,7 +393,7 @@ describe('real Loader composition through cordis.yml', () => {
     const { ctx, agent } = await loadComposition()
     const signal = new AbortController().signal
     const wire = (): StageWireView =>
-      ctx.sessionProjections.snapshot(agent.session).values.stage as StageWireView
+      ctx.sessionProjections.getProjections(agent.session).values.stage as StageWireView
     const clock = vi.spyOn(Date, 'now').mockReturnValue(1_000)
     try {
       await ctx.commands.execute(agent, `/stage ${STAGE_SECOND}`, [], signal)
@@ -430,6 +435,7 @@ describe('real Loader composition through cordis.yml', () => {
     expect(asked[0]?.questions[0]?.question)
       .toBe(formatPrompt(ZH.review.fullQuestion, { stage: STAGE_SECOND }))
     expect(asked[0]?.questions[0]?.detail).toBe('# 交接')
+    expect(asked[0]?.questions[0]?.intent).toEqual({ kind: 'plan-review', approve: ZH.review.approveLabel })
     expect(asked[0]?.questions[0]?.options?.map(option => option.label))
       .toEqual([ZH.review.approveLabel, ZH.review.keepStageLabel])
     // The switch still lands: the boundary flush records the new stage.
@@ -462,7 +468,7 @@ describe('real Loader composition through cordis.yml', () => {
     expect(foldStage(agent.session.snapshotEvents())).toBe(STAGE_FIRST)
     // The projection registration was effect-scoped on the plugin's fiber:
     // disposal removes the key (capability absence, not a stale read path).
-    expect(ctx.sessionProjections.snapshot(agent.session).values.stage).toBeUndefined()
+    expect(ctx.sessionProjections.getProjections(agent.session).values.stage).toBeUndefined()
     expect(() => retained.current(agent.session)).toThrow('the stage service is disposed')
     expect(() => retained.set(agent, STAGE_SECOND)).toThrow('the stage service is disposed')
     expect(() => retained.registerEligibility(() => true)).toThrow('the stage service is disposed')

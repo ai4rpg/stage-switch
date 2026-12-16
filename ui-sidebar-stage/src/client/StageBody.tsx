@@ -11,8 +11,10 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent } from 'react'
-import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
+import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { SnapshotSelectorHook } from '@deepseek-ai/dsh-client-store'
+// Type-only: pulls the `useTheme` standard prop into this package's slot props.
+import type {} from '@deepseek-ai/dsh-client-ui-theme/client'
 import type { StageView } from './store.ts'
 import type { StageSwitchOutcome } from './switch.ts'
 import type { StageCatalogEntry, StageSegment } from './present.ts'
@@ -232,6 +234,7 @@ export function StageBody({
   switchStage,
   useProjection,
   useSession,
+  useTheme,
   t,
 }: StageBodyProps) {
   const folded = useStage(state => state)
@@ -239,6 +242,7 @@ export function StageBody({
   const context = useContextPressure(useProjection)
   const running = useSession(state => state.running)
   const hasMore = useSession(state => state.hasMore)
+  const colorScheme = useTheme(snapshot => snapshot.active.colorScheme)
   const presentation = useMemo(() => presentStages(wire, folded), [wire, folded])
 
   const [now, setNow] = useState(() => Date.now())
@@ -318,6 +322,7 @@ export function StageBody({
         className="ui-stage-root ui-stage-empty"
         data-stage-tab=""
         data-stage-empty=""
+        data-stage-scheme={colorScheme}
         tabIndex={-1}
         onKeyDown={onRootKeyDown}
       >
@@ -355,6 +360,7 @@ export function StageBody({
     <section
       className="ui-stage-root"
       data-stage-tab=""
+      data-stage-scheme={colorScheme}
       tabIndex={-1}
       onKeyDown={onRootKeyDown}
     >

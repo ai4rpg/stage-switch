@@ -4,8 +4,9 @@ import { createAssistantMessage, createDeveloperMessage, createUserMessage, Tool
 import type { ContextFormed } from '@deepseek-ai/dsh-llm'
 import SystemPrompt, { renderContextSnapshot } from '@deepseek-ai/dsh-system-prompt'
 import ToolRuntime from '@deepseek-ai/dsh-tools'
-import * as NativeExecutor from '@deepseek-ai/dsh-tool-executor-native'
-import { Session, SessionId, type UserMessage } from '@deepseek-ai/dsh-session'
+import * as NativeRegistry from '@deepseek-ai/dsh-tool-registry-native'
+import { SessionId, type Session, type UserMessage } from '@deepseek-ai/dsh-session'
+import { MemorySessionDataService, createUnpublishedSession } from '@deepseek-ai/dsh-agent-loop-testkit'
 import AgentRegistry, { agentEvents, type Agent } from '@deepseek-ai/dsh-agent'
 import { createScope } from '@deepseek-ai/dsh-scope'
 import UserQuestionService, {
@@ -62,11 +63,14 @@ async function agentWithSession(
   id = 'agent-1',
   { cwd, origin, delegationDepth }: { cwd?: string; origin?: 'subagent'; delegationDepth?: number } = {},
 ): Promise<Agent & { session: Session }> {
-  const base = Session.create(SessionId(id))
-  const header = { ...base.header, ...cwd === undefined ? {} : { cwd } }
-  if (origin !== undefined) header.origin = origin
-  if (delegationDepth !== undefined) header.delegationDepth = delegationDepth
-  const session = Session.create(SessionId(id), undefined, header)
+  const session = await createUnpublishedSession(ctx, {
+    id: SessionId(id),
+    meta: {
+      ...cwd === undefined ? {} : { cwd },
+      ...origin === undefined ? {} : { origin },
+      ...delegationDepth === undefined ? {} : { delegationDepth },
+    },
+  }) as Session
   const agent = {
     id: SessionId(id),
     session,
@@ -92,14 +96,22 @@ async function agentWithSession(
 
 async function setup(config: StageConfig = STAGE_CONFIG): Promise<Context> {
   const ctx = new Context()
-  // The projection registry is a required injection; asynchronous service
-  // initialization retains the ready reader before publishing consumers.
+  // The projection registry injects `sessionData`; mount the in-memory
+  // provider before it, then the required registry.
+  await ctx.plugin(MemorySessionDataService)
   await ctx.plugin(SessionProjection)
   await ctx.plugin(SystemPrompt)
   await ctx.plugin(ToolRuntime)
-  await ctx.plugin(NativeExecutor)
+  await ctx.plugin(NativeRegistry)
   await ctx.plugin(StageController, config)
   return ctx
+}
+
+/** A detached writable session over the in-memory provider, for fold-only fixtures. */
+async function detachedSession(id: string): Promise<Session> {
+  const ctx = new Context()
+  await ctx.plugin(MemorySessionDataService)
+  return createUnpublishedSession(ctx, { id: SessionId(id) }) as Promise<Session>
 }
 
 let callCounter = 0
@@ -264,13 +276,13 @@ describe('resolveConfig', () => {
 })
 
 describe('foldStage', () => {
-  it('folds to undefined before the first stage record', () => {
-    const session = Session.create(SessionId('empty'))
+  it('folds to undefined before the first stage record', async () => {
+    const session = await detachedSession('empty')
     expect(foldStage(session.snapshotEvents())).toBeUndefined()
   })
 
-  it('honors the end prefix', () => {
-    const session = Session.create(SessionId('prefix'))
+  it('honors the end prefix', async () => {
+    const session = await detachedSession('prefix')
     appendStageNotice(session, `Current stage: ${STAGE_FIRST}`)
     appendStageNotice(session, `Current stage: ${STAGE_SECOND}`)
     expect(foldStage(session.snapshotEvents(), 1)).toBe(STAGE_FIRST)
@@ -284,15 +296,15 @@ describe('foldStage', () => {
     }), { surfaceOp: 'append' })
   }
 
-  it('folds from the stage-switch notice summaries', () => {
-    const session = Session.create(SessionId('notice-fold'))
+  it('folds from the stage-switch notice summaries', async () => {
+    const session = await detachedSession('notice-fold')
     appendStageNotice(session, `Current stage: ${STAGE_FIRST}`)
     appendStageNotice(session, `Current stage: ${STAGE_SECOND}`)
     expect(foldStage(session.snapshotEvents())).toBe(STAGE_SECOND)
   })
 
-  it('folds records the V3→V4 migration rewrote to plugin:stage-switch', () => {
-    const session = Session.create(SessionId('migrated-fold'))
+  it('folds records the V3→V4 migration rewrote to plugin:stage-switch', async () => {
+    const session = await detachedSession('migrated-fold')
     session.append('user/message', createUserMessage({
       content: [{ type: 'text', text: `Current stage: ${STAGE_THIRD}` }],
       source: { kind: 'plugin:stage-switch', form: 'notice', summary: `Current stage: ${STAGE_THIRD}` },
@@ -300,15 +312,15 @@ describe('foldStage', () => {
     expect(foldStage(session.snapshotEvents())).toBe(STAGE_THIRD)
   })
 
-  it('folds from the handoff notice summary', () => {
-    const session = Session.create(SessionId('handoff-fold'))
+  it('folds from the handoff notice summary', async () => {
+    const session = await detachedSession('handoff-fold')
     appendStageNotice(session, `Current stage: ${STAGE_FIRST}`)
     appendStageNotice(session, `Stage switched to ${STAGE_THIRD}`)
     expect(foldStage(session.snapshotEvents())).toBe(STAGE_THIRD)
   })
 
-  it('ignores foreign plugin notices, plain user messages, and malformed summaries', () => {
-    const session = Session.create(SessionId('foreign-fold'))
+  it('ignores foreign plugin notices, plain user messages, and malformed summaries', async () => {
+    const session = await detachedSession('foreign-fold')
     session.append('user/message', createUserMessage({
       content: [{ type: 'text', text: 'hi' }],
       source: { kind: 'user' },
@@ -486,7 +498,7 @@ describe('transient stage visits', () => {
       `Current stage: ${STAGE_SECOND}`,
       `Current stage: ${STAGE_FIRST}`,
     ])
-    const wire = ctx.sessionProjections.snapshot(session).values.stage as StageWireView
+    const wire = ctx.sessionProjections.getProjections(session).values.stage as StageWireView
     expect(wire.history.map(entry => entry.stage)).toEqual([STAGE_SECOND, STAGE_FIRST])
     expect(wire.history[0]).toMatchObject({
       switched: false, messages: 0, tools: 0, tokens: 0, errors: 0, activeMs: 0,
@@ -509,7 +521,7 @@ describe('transient stage visits', () => {
     expect(texts.some(text => text.includes(`Current stage: ${STAGE_SECOND}`))).toBe(false)
     expect(texts.some(text => text.includes(`Current stage: ${STAGE_THIRD}`))).toBe(false)
     expect(session.surface.nodes).toHaveLength(1)
-    const wire = ctx.sessionProjections.snapshot(session).values.stage as StageWireView
+    const wire = ctx.sessionProjections.getProjections(session).values.stage as StageWireView
     expect(wire.history.map(entry => entry.stage)).toEqual([STAGE_SECOND, STAGE_THIRD, STAGE_FIRST])
     expect(foldStage(session.snapshotEvents())).toBe(STAGE_FIRST)
   })
@@ -619,7 +631,7 @@ describe('transient stage visits', () => {
       clock.mockReturnValue(5_000)
       session.append('turn/end', { turn: 1, reason: { kind: 'completed' } })
 
-      const wire = ctx.sessionProjections.snapshot(session).values.stage as StageWireView
+      const wire = ctx.sessionProjections.getProjections(session).values.stage as StageWireView
       expect(wire.history[0]).toMatchObject({
         stage: STAGE_SECOND, messages: 0, tools: 0, tokens: 0, errors: 0, activeMs: 3_000,
       })
@@ -638,7 +650,7 @@ describe('transient stage visits', () => {
 describe('goto_stage registration', () => {
   it('registers the tool with stage and optional handoff parameters', async () => {
     const ctx = await setup()
-    const schema = ctx.tools.schemas().find(entry => entry.name === GOTO_STAGE)
+    const schema = ctx.tools.getAll().find(entry => entry.name === GOTO_STAGE)
     expect(schema?.description).toBe(stageSwitchPrompts.gotoTool.description)
     const parameters = schema?.parameters as { required?: string[]; properties?: Record<string, unknown> }
     expect(Object.keys(parameters.properties ?? {})).toEqual(['stage', 'handoff'])
@@ -842,7 +854,7 @@ describe('goto_stage full transition', () => {
   // The full arc (handoff write → review → boundary flush → durable notice →
   // fold) is pinned by the composition transition test; these two keep the
   // queued-state contract it cannot see.
-  it('the full-transition review carries no stage-review presentation intent (standalone build)', async () => {
+  it('the full-transition review carries the plan-review intent for approval cards', async () => {
     const { ctx, agent, asked } = await setupWithReview(undefined, { selected: [APPROVE_LABEL] }).run()
     await ctx.plugin(MemoryFs)
     openTurn(agent.session)
@@ -850,10 +862,7 @@ describe('goto_stage full transition', () => {
     // Load-bearing guard: a failed call never asks the review, which would
     // make the assertion below vacuous.
     expect(result.isError).toBe(false)
-    // No published dsh-user-questions carries the stage-review union, so the
-    // standalone build sends the review on the generic question flow; the
-    // light path pins the same in the token-threshold suite.
-    expect(asked[0]?.questions[0]?.intent).toBeUndefined()
+    expect(asked[0]?.questions[0]?.intent).toEqual({ kind: 'plan-review', approve: APPROVE_LABEL })
   })
 
   it('a queued full transition leaves the derived surface empty before the boundary flush', async () => {
@@ -1000,10 +1009,11 @@ describe('goto_stage full transition', () => {
 
   it('fails the call when the plugin is disposed while the review awaits', async () => {
     const ctx = new Context()
+    await ctx.plugin(MemorySessionDataService)
     await ctx.plugin(SessionProjection)
     await ctx.plugin(SystemPrompt)
     await ctx.plugin(ToolRuntime)
-    await ctx.plugin(NativeExecutor)
+    await ctx.plugin(NativeRegistry)
     const fiber = await ctx.plugin(StageController, STAGE_CONFIG)
     await ctx.plugin(AgentRegistry)
     await ctx.plugin(UserQuestionService)
@@ -1052,9 +1062,9 @@ describe('goto_stage token-threshold transitions', () => {
     expect(result.isError).toBe(false)
     if (result.isError) throw new Error('expected approved transition')
     expect((result.value as { handoffPath: string }).handoffPath).toBe(`/workspace/handoff/agent-1/${STAGE_SECOND}.md`)
-    // The full review carried the handoff detail (the standalone build omits
-    // the stage-review presentation intent; see the boundary test above).
+    // The full review carries the handoff detail and the plan-review intent.
     expect(asked[0]?.questions[0]?.detail).toBe('# Handoff\n\nhandoff text')
+    expect(asked[0]?.questions[0]?.intent).toEqual({ kind: 'plan-review', approve: APPROVE_LABEL })
     await boundary(ctx, agent, 'step-start')
     expect(promptTexts(agent)[0]).toContain(formatPrompt(stageSwitchPrompts.notice.handoffReplaced, {
       stage: STAGE_SECOND,
@@ -1312,10 +1322,11 @@ describe('HMR disposal', () => {
   // must leave the system-prompt assembly when the plugin fiber is disposed.
   it('unregisters the stage:policy context with the plugin fiber', async () => {
     const ctx = new Context()
+    await ctx.plugin(MemorySessionDataService)
     await ctx.plugin(SessionProjection)
     await ctx.plugin(SystemPrompt)
     await ctx.plugin(ToolRuntime)
-    await ctx.plugin(NativeExecutor)
+    await ctx.plugin(NativeRegistry)
     const fiber = await ctx.plugin(StageController, STAGE_CONFIG)
     const agent = await agentWithSession(ctx, 'disposed-recovery')
     const before = await assembleFor(ctx, agent)
@@ -1333,7 +1344,7 @@ describe('stage projection wire view', () => {
     const agent = await agentWithSession(ctx, 'wire-view')
     const session = agent.session
     const read = (): StageWireView =>
-      ctx.sessionProjections.snapshot(session).values.stage as StageWireView
+      ctx.sessionProjections.getProjections(session).values.stage as StageWireView
 
     const before = read()
     expect(before.stage).toBe(STAGE_FIRST)
@@ -1409,7 +1420,7 @@ describe('stage projection wire view', () => {
     const agent = await agentWithSession(ctx, 'wire-timing')
     const session = agent.session
     const read = (): StageWireView =>
-      ctx.sessionProjections.snapshot(session).values.stage as StageWireView
+      ctx.sessionProjections.getProjections(session).values.stage as StageWireView
     const clock = vi.spyOn(Date, 'now').mockReturnValue(1_000)
     const appendRecord = (stage: string, switched: boolean): void => {
       const summary = `${switched ? 'Stage switched to' : 'Current stage:'} ${stage}`

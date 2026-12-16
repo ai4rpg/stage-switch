@@ -14,11 +14,13 @@ import type {} from '@deepseek-ai/dsh-api-session-controller/client'
 import type {} from '@deepseek-ai/dsh-client-locale/client'
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 import type {} from '@deepseek-ai/dsh-client-ui-session/client'
+import type {} from '@deepseek-ai/dsh-client-ui-session-panel/client'
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
 import { STAGE_ID, STAGE_KIND, stageDefinition } from './definition.tsx'
 import { StageBody } from './StageBody.tsx'
 import { StageTitle } from './StageTitle.tsx'
 import { StageDock } from './StageDock.tsx'
+import { StagePanelSection } from './StagePanelSection.tsx'
 import { createStageSource } from './store.ts'
 import { createStageSwitcher } from './switch.ts'
 import { en, NS, zh } from './locales.ts'
@@ -29,8 +31,14 @@ export type { StageView } from './store.ts'
 export type { StageBodyProps } from './StageBody.tsx'
 export type { StageSwitchOutcome } from './switch.ts'
 
-/** Required browser services: the tab registry, the slots seat, the session bindings, and copy. */
-export const inject = ['slots', 'locale', 'sidebarRightTabs', 'sidebarRight', 'sessions']
+/**
+ * Required browser services: the tab registry, the slots seat, the session
+ * bindings, copy, the theme hook, and the session status hook. The session
+ * status plugin also publishes the pending-interaction state the dock reads.
+ */
+export const inject = [
+  'slots', 'locale', 'sidebarRightTabs', 'sidebarRight', 'sessions', 'theme', 'uiSession', 'uiSession.sessionStatus',
+]
 
 /**
  * Client plugin body: register the type, its dictionaries, and its body seat.
@@ -74,4 +82,14 @@ export function apply(ctx: ClientContext): void {
     },
     StageDock,
   )), 'ui-sidebar-stage: composer dock')
+  ctx.effect(() => ctx.slots.inject('conversation.session.panel.section', () => ctx.slots.register(
+    {
+      name: 'conversation.session.panel.section',
+      id: 'stage',
+      order: 50,
+      label: () => t('panel.title'),
+      locale: NS,
+    },
+    StagePanelSection,
+  )), 'ui-sidebar-stage: session panel section')
 }

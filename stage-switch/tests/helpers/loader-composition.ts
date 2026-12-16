@@ -14,15 +14,19 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
 import type { Agent } from '@deepseek-ai/dsh-agent'
+import { createLiveSession } from '@deepseek-ai/dsh-agent-loop-testkit'
 import { createSystemMessage } from '@deepseek-ai/dsh-llm'
-import { SessionId } from '@deepseek-ai/dsh-session'
+import { SessionId, type Session } from '@deepseek-ai/dsh-session'
 import { renderPrompt } from '@deepseek-ai/dsh-system-prompt'
 import { assembleFor } from './shared.ts'
 
 export { mkdtemp, rm, tmpdir, join }
 
-export function makeAgent(ctx: Context, id: string, cwd: string): Agent {
-  const session = ctx.sessions.create(SessionId(id), { meta: { cwd } })
+export async function makeAgent(ctx: Context, id: string, cwd: string): Promise<Agent & { session: Session }> {
+  // dsh 0.3.0 publishes a Session through the SessionData provider, Store
+  // prepare, and the enter/announce lifecycle; the testkit fixture drives that
+  // exact sequence over the mounted in-memory provider.
+  const session = await createLiveSession(ctx, { id: SessionId(id), meta: { cwd } }) as Session
   const scope = ctx.plugin(() => {})
   const value: Agent = {
     id: SessionId(id),
@@ -49,7 +53,7 @@ export function makeAgent(ctx: Context, id: string, cwd: string): Agent {
     whenIdle: () => Promise.resolve(),
   }
   ctx.agents.register(value)
-  return value
+  return value as Agent & { session: Session }
 }
 
 /**

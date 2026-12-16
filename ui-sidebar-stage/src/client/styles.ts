@@ -8,6 +8,9 @@
  * every colour resolves through a `--dsw-*` token, so light/dark themes work
  * without an override. The only literal colours are the per-stage identity
  * accents, which are decorative dots/lines and never carry text contrast.
+ * The active colour scheme is read through `useTheme` and published as
+ * `data-stage-scheme` on the tab root; dark-only adjustments key on that
+ * attribute instead of the document body.
  */
 
 /** Absolute style text; imported by the apply-time installer below. */
@@ -29,7 +32,7 @@ export const STAGE_CSS = `
   font-family: var(--dsw-font-family);
 }
 
-body[data-ds-dark-theme] .ui-stage-root {
+.ui-stage-root[data-stage-scheme='dark'] {
   --ui-stage-accent-ink: var(--ui-stage-accent);
 }
 
@@ -1068,6 +1071,22 @@ body[data-ds-dark-theme] .ui-stage-root {
   animation: ui-stage-live 2.2s ease-in-out infinite;
 }
 
+.ui-stage-dock-dot--attention {
+  background: var(--dsw-alias-state-warn-primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--dsw-alias-state-warn-primary) 18%, transparent);
+}
+
+.ui-stage-dock-attention {
+  flex: none;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 14%, transparent);
+  color: var(--dsw-alias-state-warn-primary);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 14px;
+}
+
 .ui-stage-dock-name {
   min-width: 0;
   overflow: hidden;
@@ -1094,6 +1113,22 @@ body[data-ds-dark-theme] .ui-stage-root {
   display: inline-flex;
   flex: none;
   color: var(--dsw-alias-label-tertiary);
+}
+
+/* ---------- session panel section ---------- */
+
+.ui-stage-panel-row {
+  --ui-stage-panel-color: var(--dsw-alias-state-business-primary);
+  color: var(--dsw-alias-label-primary);
+}
+
+.ui-stage-panel-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ui-stage-panel-color);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ui-stage-panel-color) 16%, transparent);
 }
 
 /* ---------- motion ---------- */

@@ -9,11 +9,11 @@
 // (unit: header variants, scoped ctx) and makeAgent (composition: a real
 // registered agent) are NOT interchangeable and must not be unified here.
 
-import { isAbsolute, join } from 'node:path'
+import { isAbsolute, posix } from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
 import { agentEvents, type Agent } from '@deepseek-ai/dsh-agent'
 import { createUserMessage } from '@deepseek-ai/dsh-llm'
-import { Session, type UserMessage } from '@deepseek-ai/dsh-session'
+import type { Session, UserMessage } from '@deepseek-ai/dsh-session'
 import { FileSystem, FsTargetKey, FsVersion } from '@deepseek-ai/dsh-fs'
 import type { FsTarget, FsWriteIntent, FsWriteOutcome } from '@deepseek-ai/dsh-fs'
 import type { StageConfig, StageDefinition } from '../../src/index.ts'
@@ -70,7 +70,7 @@ export class MemoryFs extends FileSystem {
   private readonly files = new Map<string, string>()
 
   async resolve(path: string, opts?: { cwd?: string }): Promise<FsTarget> {
-    const absolute = isAbsolute(path) ? path : join(opts?.cwd ?? '/', path)
+    const absolute = isAbsolute(path) ? path : posix.join(opts?.cwd ?? '/', path)
     return { targetKey: FsTargetKey(`key:${absolute}`), displayPath: absolute }
   }
 

@@ -10,9 +10,11 @@
  */
 import { useEffect, useState } from 'react'
 import type { CSSProperties } from 'react'
-import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
+import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 // Type-only: pulls the conversation input-dock slot into this package's slot catalog.
 import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
+// Type-only: pulls the `useSessionStatus` standard prop into this package's slot props.
+import type {} from '@deepseek-ai/dsh-client-ui-session-status/client'
 import { useStageWire } from './wire.ts'
 import { activeDuration, formatDuration, stageAccent } from './format.ts'
 import { stageLabel } from './present.ts'
@@ -37,11 +39,14 @@ function ChevronGlyph() {
 export function StageDock({
   useProjection,
   useSession,
+  useSessionStatus,
+  sessionId,
   openStage,
   t,
 }: StageDockProps) {
   const wire = useStageWire(useProjection)
   const running = useSession(state => state.running)
+  const pendingInteraction = useSessionStatus(snapshot => snapshot.get(sessionId)?.pendingInteraction)
   const [now, setNow] = useState(() => Date.now())
   const mounted = wire !== undefined
 
@@ -64,21 +69,30 @@ export function StageDock({
   const elapsed = active !== undefined
     ? formatDuration(active)
     : entry?.time === undefined ? undefined : formatDuration(Math.max(0, now - entry.time))
+  const attention = pendingInteraction !== undefined
   return (
     <div className="ui-stage-dock">
       <button
         type="button"
         className="ui-stage-dock-bar"
         data-stage-dock=""
-        aria-label={`${t('openStage')}: ${label}`}
+        data-stage-attention={attention ? '' : undefined}
+        aria-label={attention
+          ? `${t('openStage')}: ${label} (${t('attention')})`
+          : `${t('openStage')}: ${label}`}
         onClick={openStage}
         style={{ '--ui-stage-dock-color': stageAccent(wire.stage, wire.stages) } as CSSProperties}
       >
         <span
-          className={`ui-stage-dock-dot${running ? ' ui-stage-dock-dot--live' : ''}`}
+          className={[
+            'ui-stage-dock-dot',
+            running ? 'ui-stage-dock-dot--live' : '',
+            attention ? 'ui-stage-dock-dot--attention' : '',
+          ].filter(Boolean).join(' ')}
           aria-hidden="true"
         />
         <span className="ui-stage-dock-name">{label}</span>
+        {attention && <span className="ui-stage-dock-attention">{t('attention')}</span>}
         <span className="ui-stage-dock-meta">
           {elapsed === undefined ? t('notStarted') : elapsed}
         </span>

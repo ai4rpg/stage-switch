@@ -1,5 +1,5 @@
 /**
- * The package-manifest contract that keeps the plugin loadable on dsh 0.2.x.
+ * The package-manifest contract that keeps the plugin loadable on dsh 0.3.x.
  *
  * `engines.dsh` is the compatibility gate the app-boot/plugin-manager readers
  * enforce (pre-release inclusive); the dsh `peerDependencies` are the Loader's
@@ -24,10 +24,10 @@ const manifest = JSON.parse(
 ) as Manifest
 
 describe('package manifest', () => {
-  it('declares the rc.3 handle baseline and its Node floor', () => {
-    expect(manifest.version).toBe('0.2.2')
-    expect(manifest.engines?.dsh).toBe('>=0.2.2-rc.3 <0.3.0-0')
-    expect(manifest.engines?.node).toBe('>=24.9.0')
+  it('declares the 0.3.0-rc.2 handle baseline and its Node floor', () => {
+    expect(manifest.version).toBe('0.3.0')
+    expect(manifest.engines?.dsh).toBe('>=0.3.0-rc.2 <0.4.0-0')
+    expect(manifest.engines?.node).toBe('>=24.22.3')
   })
 
   it('keeps the runtime dsh peers for the loader resolution map', () => {
@@ -39,24 +39,24 @@ describe('package manifest', () => {
     ]))
   })
 
-  it('pins the schema dependency to rc.3 for ProjectionDefinition type identity', () => {
+  it('pins the schema dependency to 4.6.6 for ProjectionDefinition type identity', () => {
     expect(manifest.dependencies?.zod).toBe('4.6.6')
   })
 
-  it('tests against rc.3 DSH packages including the native executor', () => {
+  it('tests against 0.3.0-rc.2 DSH packages including the native tool registry', () => {
     const devDependencies = Object.entries(manifest.devDependencies ?? {})
       .filter(([name]) => name.startsWith('@deepseek-ai/dsh-'))
     expect(devDependencies.length).toBeGreaterThan(0)
-    expect(manifest.devDependencies?.['@deepseek-ai/dsh-tool-executor-native']).toBe('^0.2.2-rc.3')
-    for (const [name, range] of devDependencies) expect(range, name).toBe('^0.2.2-rc.3')
+    expect(manifest.devDependencies?.['@deepseek-ai/dsh-tool-registry-native']).toBe('^0.3.0-rc.2')
+    for (const [name, range] of devDependencies) expect(range, name).toBe('^0.3.0-rc.2')
   })
 
-  it('requires the rc.3 API in the runtime peers', () => {
+  it('requires the 0.3.0-rc.2 API in the runtime peers', () => {
     const dshPeers = Object.entries(manifest.peerDependencies ?? {})
       .filter(([name]) => name.startsWith('@deepseek-ai/dsh-'))
     expect(dshPeers.length).toBeGreaterThan(0)
     for (const [name, range] of dshPeers) {
-      expect(range, name).toBe('^0.2.2-rc.3')
+      expect(range, name).toBe('^0.3.0-rc.2')
     }
   })
 })
