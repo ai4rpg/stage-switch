@@ -66,7 +66,7 @@ async function boot() {
   ctx.provide('sessions', sessions as never)
   ctx.provide('theme', {} as never)
   ctx.provide('uiSession', { sessionStatus: {} } as never)
-  ctx.provide('uiSession.sessionStatus', {} as never)
+  ctx.provide('uiSession:sessionStatus', {} as never)
   const fiber = ctx.plugin({ inject: [...inject], apply })
   await fiber.await()
   return { types, registered, dictionaries, fiber, sessions, sidebarRight }
@@ -112,7 +112,7 @@ describe('ui-sidebar-stage apply', () => {
 
   it('declares the theme and session-status browser services alongside the existing ones', () => {
     expect(inject).toEqual([
-      'slots', 'locale', 'sidebarRightTabs', 'sidebarRight', 'sessions', 'theme', 'uiSession', 'uiSession.sessionStatus',
+      'slots', 'locale', 'sidebarRightTabs', 'sidebarRight', 'sessions', 'theme', 'uiSession', 'uiSession:sessionStatus',
     ])
   })
 

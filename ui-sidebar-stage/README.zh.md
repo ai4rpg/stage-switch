@@ -18,7 +18,7 @@
 
 标签页模块从 **host 层行**加载——预设作用域的行永远不会被扫进浏览器 roster。tavern 预设的补丁插入该行（active）；自行挂载该行属于编程式组合，不是受支持的无预设安装路径。
 
-尚无阶段记录的会话显示标签页的空状态；如果该会话的预设从未挂载 stage-switch，尝试切换会得到命令的不可用提示。本包声明 `engines.dsh`（`>=0.3.0-rc.2 <0.4.0-0`），DSH 会在加载前拒绝不兼容的运行时；本包没有 peerDependencies。
+尚无阶段记录的会话显示标签页的空状态；如果该会话的预设从未挂载 stage-switch，尝试切换会得到命令的不可用提示。本包声明 `engines.dsh`（`>=0.4.0-rc.1 <0.5.0-0`），DSH 会在加载前拒绝不兼容的运行时；本包没有 peerDependencies。
 
 ## 开发
 
@@ -32,7 +32,7 @@ npm run build
 
 可选的 `npm run test:integration` 会把插件挂上本地 dsh 源码 checkout 的**生产** slot 机器（真 SlotRegistry/renderer、真会话 fixture）。需要与本包 devDependencies 同版本线的 dsh checkout（版本漂移时直接报错），其余场合（含 CI）一律跳过——默认套件保持自足。
 
-> `@ai4rpg/dsh-stage-switch` 开发依赖为 `^0.3.0`，即本包折叠契约所针对的发布。较新的 stage-switch 以兼容方式新增字段，标签页也为较旧宿主保留回退。在本仓库内，workspace 会把该名字解析到兄弟包源码；从 npm 安装则拿到同一区间的已发布版本。发布时 stage-switch 先行；改动这个钉住关系意味着本包要发新版本。
+> `@ai4rpg/dsh-stage-switch` 开发依赖为 `^0.3.1`，即本包折叠契约所针对的发布。较新的 stage-switch 以兼容方式新增字段，标签页也为较旧宿主保留回退。在本仓库内，workspace 会把该名字解析到兄弟包源码；从 npm 安装则拿到同一区间的已发布版本。发布时 stage-switch 先行；改动这个钉住关系意味着本包要发新版本。
 
 ## 许可
 

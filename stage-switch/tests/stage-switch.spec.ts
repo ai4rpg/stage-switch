@@ -26,7 +26,7 @@ import {
 } from './helpers/shared.ts'
 
 /** Test-only foreign producer: a notice another plugin owns must never fold. */
-declare module '@deepseek-ai/dsh-llm' {
+declare module '@deepseek-ai/dsh-llm/types' {
   interface MessageSourceMap {
     'other-plugin': { kind: 'other-plugin' } & ContextFormed
   }

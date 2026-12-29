@@ -37,7 +37,7 @@ export type { StageSwitchOutcome } from './switch.ts'
  * status plugin also publishes the pending-interaction state the dock reads.
  */
 export const inject = [
-  'slots', 'locale', 'sidebarRightTabs', 'sidebarRight', 'sessions', 'theme', 'uiSession', 'uiSession.sessionStatus',
+  'slots', 'locale', 'sidebarRightTabs', 'sidebarRight', 'sessions', 'theme', 'uiSession', 'uiSession:sessionStatus',
 ]
 
 /**

@@ -41,7 +41,7 @@ describe.skipIf(bundle === undefined)('built client bundle', () => {
         throw new Error(`unexpected require: ${spec}`)
       }) as { inject: string[], apply: (ctx: Context) => void }
       expect(exports.inject).toEqual([
-        'slots', 'locale', 'sidebarRightTabs', 'sidebarRight', 'sessions', 'theme', 'uiSession', 'uiSession.sessionStatus',
+        'slots', 'locale', 'sidebarRightTabs', 'sidebarRight', 'sessions', 'theme', 'uiSession', 'uiSession:sessionStatus',
       ])
       expect(typeof exports.apply).toBe('function')
       const ctx = new Context()
@@ -59,7 +59,7 @@ describe.skipIf(bundle === undefined)('built client bundle', () => {
       ctx.provide('sessions', { binding: () => undefined })
       ctx.provide('theme', {})
       ctx.provide('uiSession', { sessionStatus: {} })
-      ctx.provide('uiSession.sessionStatus', {})
+      ctx.provide('uiSession:sessionStatus', {})
       const fiber = ctx.plugin({ inject: [...exports.inject], apply: exports.apply })
       await fiber.await()
       expect(seats[0]?.[0].name).toBe('sidebar.right.pane.tab')

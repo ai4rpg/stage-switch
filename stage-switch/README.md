@@ -74,7 +74,7 @@ The next accepted in-turn pre-step appends the target stage's prompt message —
 
 A configured `minHandoffTokens` requires `@deepseek-ai/dsh-token-meter` in the composition; a `goto_stage` call fails loud when it is missing. The service also requires `@deepseek-ai/dsh-session-projection` to publish stage state to the sidebar — the harness's base bundle mounts it, so standard compositions already provide it; activation fails loud without it.
 
-The package requires Node.js `>=24.22.3` and declares `engines.dsh` (`>=0.3.0-rc.2 <0.4.0-0`) as its DSH compatibility gate. DSH prefers that range over the `peerDependencies`; the peers (`^0.3.0-rc.2`) remain in the manifest because the Loader's profile resolution uses their names to route host-package imports to the installation copy. This release uses the rc.2+ projection-handle API; its Zod pin matches 0.3.0-rc.2's `4.6.6` because projection schema types cross the package boundary. A dsh installation outside the engine range is unsupported.
+The package requires Node.js `>=24.22.3` and declares `engines.dsh` (`>=0.4.0-rc.1 <0.5.0-0`) as its DSH compatibility gate. DSH prefers that range over the `peerDependencies`; the peers (`^0.4.0-rc.1`) remain in the manifest because the Loader's profile resolution uses their names to route host-package imports to the installation copy. This release uses the 0.4 projection-handle API; its Zod pin matches 0.4.0-rc.1's `4.6.6` because projection schema types cross the package boundary. A dsh installation outside the engine range is unsupported.
 
 ## Prompt copy
 

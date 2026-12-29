@@ -74,7 +74,7 @@ Explore the problem space and present a plan.
 
 配置了 `minHandoffTokens` 时，组合中需要 `@deepseek-ai/dsh-token-meter`；缺失时 `goto_stage` 调用会大声失败。服务还需要 `@deepseek-ai/dsh-session-projection` 才能向侧栏发布阶段状态——harness 的 base bundle 已挂载它，因此标准组合天然具备；缺失时激活阶段即大声失败。
 
-本包要求 Node.js `>=24.22.3`，并声明 `engines.dsh`（`>=0.3.0-rc.2 <0.4.0-0`）作为 DSH 兼容门禁。DSH 优先使用该区间而不是 `peerDependencies`；peers（`^0.3.0-rc.2`）仍保留在 manifest 中，因为 Loader 的 profile resolution 要用这些名字把宿主包 import 路由到安装副本。本版使用 rc.2+ 的投影 handle API；投影 schema 类型跨包传递，因此 Zod 精确匹配 0.3.0-rc.2 的 `4.6.6`。超出该 engine 区间的 dsh 安装不受支持。
+本包要求 Node.js `>=24.22.3`，并声明 `engines.dsh`（`>=0.4.0-rc.1 <0.5.0-0`）作为 DSH 兼容门禁。DSH 优先使用该区间而不是 `peerDependencies`；peers（`^0.4.0-rc.1`）仍保留在 manifest 中，因为 Loader 的 profile resolution 要用这些名字把宿主包 import 路由到安装副本。本版使用 0.4 的投影 handle API；投影 schema 类型跨包传递，因此 Zod 精确匹配 0.4.0-rc.1 的 `4.6.6`。超出该 engine 区间的 dsh 安装不受支持。
 
 ## 提示词文案
 

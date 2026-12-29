@@ -51,8 +51,9 @@ export async function makeAgent(ctx: Context, id: string, cwd: string): Promise<
     cancel: () => {},
     runMaintenance: task => task(new AbortController().signal),
     whenIdle: () => Promise.resolve(),
+    wake: () => {},
   }
-  ctx.agents.register(value)
+  ctx.agents.enter(value)
   return value as Agent & { session: Session }
 }
 

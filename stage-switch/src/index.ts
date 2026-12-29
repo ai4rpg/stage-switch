@@ -64,7 +64,7 @@ declare module '@deepseek-ai/cordis' {
  * a resumed session still folds to its recorded stage. `ContextFormed` is the
  * shared form mixin — stage records are `notice`s carrying a summary.
  */
-declare module '@deepseek-ai/dsh-llm' {
+declare module '@deepseek-ai/dsh-llm/types' {
   interface MessageSourceMap {
     'stage-switch': { kind: 'stage-switch' } & ContextFormed
     'plugin:stage-switch': { kind: 'plugin:stage-switch' } & ContextFormed

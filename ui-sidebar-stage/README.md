@@ -18,7 +18,7 @@ This package provides the **stage tab** for the dsh Web client's right Sidebar: 
 
 The tab module loads from a **host-plane row** — preset-scoped rows are never scanned into the browser roster. The tavern preset's patch inserts the row (active); mounting it yourself is a programmatic composition, not a supported preset-less install path.
 
-A session with no stage record shows the tab's empty state; if its preset never mounted stage-switch, a switch attempt returns the command's unavailable message. The package declares `engines.dsh` (`>=0.3.0-rc.2 <0.4.0-0`) so DSH refuses an incompatible runtime before loading it; it has no peer dependencies.
+A session with no stage record shows the tab's empty state; if its preset never mounted stage-switch, a switch attempt returns the command's unavailable message. The package declares `engines.dsh` (`>=0.4.0-rc.1 <0.5.0-0`) so DSH refuses an incompatible runtime before loading it; it has no peer dependencies.
 
 ## Development
 
@@ -32,7 +32,7 @@ npm run build
 
 An optional `npm run test:integration` mounts the plugin through the **production** slot machinery of a local dsh source checkout (real SlotRegistry/renderer, real session fixtures). It needs a dsh checkout on the same version line as this package's devDependencies (a guard fails loudly on drift) and is skipped everywhere else — including CI — so the default suite stays self-contained.
 
-> The `@ai4rpg/dsh-stage-switch` devDependency is `^0.3.0`, the release this package is built against. Newer stage-switch releases add fields compatibly, and the tab keeps a fallback for older hosts. Inside this repository the workspace resolves the name to the sibling source; a published install resolves the same range from the registry. Release stage-switch first; changing the pin requires a new sidebar release.
+> The `@ai4rpg/dsh-stage-switch` devDependency is `^0.3.1`, the release this package is built against. Newer stage-switch releases add fields compatibly, and the tab keeps a fallback for older hosts. Inside this repository the workspace resolves the name to the sibling source; a published install resolves the same range from the registry. Release stage-switch first; changing the pin requires a new sidebar release.
 
 ## License
 
